@@ -140,37 +140,70 @@ def is_available(l, action, dir):
     return True
 
 
-# BANDZIAU PADARYTI KITOKI NEI ATSTUMO TARP MIESTU MATAVIMO BUDA EFEKTYVIAU PERMESTI KARIUS I FRONTA
-# path = ''
-# def check_surroundings(loc, iteration, prev_locs):
-#     global path
-#     print(f'checking {loc} {iteration} {len(prev_locs)}')
-#     surrounding = [cities[l] for l in borders[loc].split(',')]
-#     my_surrounding = [c for c in surrounding if c.owner == my_color and c.location not in prev_locs] # kad negrizciau atgal ieskodamas
-#     enemy_surrounding = [c for c in surrounding if c.owner not in (my_color, 'NOBODY')]
+def find_graph_center(graph):
+    graph_radius = min( vertex_eccentricity(loc, graph) for loc in graph.keys() )
+    graph_centers = [loc for loc in graph.keys() if vertex_eccentricity(loc, graph) == graph_radius]
+    if (len(graph_centers) <= 0):
+        return None
+    return graph_centers[0] # return first center
 
-#     if iteration < 10:
-#         if len(enemy_surrounding) == 0:
-#             # paleidziu sekancia iteracija
-#             for c in my_surrounding:
-#                 updated_prev_locs = prev_locs
-#                 updated_prev_locs.append(loc)
-#                 check_surroundings(c.location, iteration+1, updated_prev_locs)
-#                 if path != '':
-#                     break
-#         elif len(enemy_surrounding) > 0:
-#             # updatinu
-#             path = '->' + enemy_surrounding[0].location + path
+def vertex_eccentricity(loc, graph):
+    # calculates the eccentricity of a vertex in a graph
+    distances = {v: float('inf') for v in graph.keys()}
+    distances[loc] = 0
+    visited = set()
 
-# # randa marsruta iki kurios nors prieso teritorijos
-# def path_to_enemy(loc):
-#     global path
-#     path = ''
-#     print('pradedu')
-#     check_surroundings(loc, 1, [])
-#     print('\n\n\n')
-#     return path
+    while len(visited) < len(graph):
+        current_loc = min( (v for v in distances if v not in visited) , key=distances.get)
+        visited.add(current_loc)
 
+        for neighbor in borders[current_loc].split(','):
+            if neighbor in graph.keys() and neighbor not in visited:
+                distance = distances[current_loc] + sum(to_dijkstra_distances(dijkstra(current_loc, neighbor, graph)))
+                if distance < distances[neighbor]:
+                    distances[neighbor] = distance
+
+    return max(distances.values())
+
+def to_dijkstra_distances(path_locs):
+    dists = []
+    for i in range(len(path_locs)-1):
+        dists.append(cities[path_locs[i]].dist_to(cities[path_locs[i+1]].x, cities[path_locs[i+1]].y))
+    return dists
+
+def dijkstra(start_loc, target_loc, graph):
+    # Dijkstra's algorithm to find the shortest path from start_loc to target_loc
+    d = {loc: float('inf') for loc in graph.keys()}
+    d[start_loc] = 0
+    visited = {}
+    prec = {}
+
+    while d:
+        current_loc = min(d, key=d.get)
+        current_distance = d[current_loc]
+
+        if current_loc == target_loc:
+            break
+
+        for neighbor in borders[current_loc].split(','):
+            if neighbor in visited or neighbor not in graph.keys():
+                continue
+            distance = current_distance + graph[current_loc].dist_to(graph[neighbor].x, graph[neighbor].y)
+            if distance < d[neighbor]:
+                d[neighbor] = distance
+                prec[neighbor] = current_loc
+
+        visited[current_loc] = current_distance
+        del d[current_loc]
+
+    path = []
+    while target_loc in prec:
+        path.insert(0, target_loc)
+        target_loc = prec[target_loc]
+    if path:
+        path.insert(0, start_loc)
+
+    return path
 
 
 def do_i_have_nuclear_launch_site():
@@ -179,45 +212,49 @@ def do_i_have_nuclear_launch_site():
             return True
     return False
 
-def average_territory_pos(all_territories):
-    # suskaiciuoju vidutines abieju asiu visu priesininko miestu koordinates
-    if len(all_territories) == 0:
-        return False, -1, -1 # praleisti kariu stumima
-    avg_x = sum([t.x for t in all_territories.values()]) / len(all_territories)
-    avg_y = sum([t.y for t in all_territories.values()]) / len(all_territories)
+# def average_territory_pos(all_territories):
+#     # suskaiciuoju vidutines abieju asiu visu priesininko miestu koordinates
+#     if len(all_territories) == 0:
+#         return False, -1, -1 # praleisti kariu stumima
+#     avg_x = sum([t.x for t in all_territories.values()]) / len(all_territories)
+#     avg_y = sum([t.y for t in all_territories.values()]) / len(all_territories)
 
-    max_inhabs = max(all_territories.values(), key=lambda x:x.inhabitants).inhabitants
-    k = .5
-    # koreguoju vidutines koordinates pagal miestuose esancius troopus
-    for t in all_territories.values():
-        if t.x < avg_x:
-            avg_x -= t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
-        elif t.x > avg_x:
-            avg_x += t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
-        if t.y < avg_y:
-            avg_y -= t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
-        elif t.y > avg_y:
-            avg_y += t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
+#     max_inhabs = max(all_territories.values(), key=lambda x:x.inhabitants).inhabitants
+#     k = .5
+#     # koreguoju vidutines koordinates pagal miestuose esancius troopus
+#     for t in all_territories.values():
+#         if t.x < avg_x:
+#             avg_x -= t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
+#         elif t.x > avg_x:
+#             avg_x += t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
+#         if t.y < avg_y:
+#             avg_y -= t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
+#         elif t.y > avg_y:
+#             avg_y += t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
     
-    return True, avg_x, avg_y
+#     return True, avg_x, avg_y
 
 
 def push_to_front():
     global actions_happening
     while 1:
+        push = False
+        target_loc = None
         sleep(5+random())
 
         # ar botas turi bent viena raketu paleidimo aikstele
         if not do_i_have_nuclear_launch_site():
             # randu artimiausia aikstele ir pasiimu
-
-            # mano teritoriju vidutine koordinate
-            all_territories = {loc: city for loc, city in cities.items() if city.owner == my_color}
-            push, avg_x, avg_y = average_territory_pos(all_territories)
+            
+            # mano teritoriju grafo centras
+            my_center = find_graph_center({loc: city for loc, city in cities.items() if city.owner == my_color})
+            if (my_center is None):
+                continue
 
             # artimiausia aikstele
-            closest_nucl_site = min([cities[loc] for loc in nuclear_cities.keys()], key=lambda x:x.dist_to(avg_x, avg_y))
-            avg_x, avg_y = closest_nucl_site.x, closest_nucl_site.y
+            closest_nucl_site = min([cities[loc] for loc in nuclear_cities.keys()], key=lambda x:dijkstra(my_center, x.location, cities))
+            target_loc = closest_nucl_site.location
+            push = True
         else:
             # surandu pranasiausio priesininko teritoriju geografini centra
 
@@ -228,7 +265,14 @@ def push_to_front():
                 enemies[enemy_col] = enemy_cities
             # atrenku daugiausia teritoriju turincio zaidejo teritorijas
             all_territories = max(enemies.values(), key=lambda x:len(x.values()))
-            push, avg_x, avg_y = average_territory_pos(all_territories)
+
+            # prieso teritoriju grafo centras
+            enemy_center = find_graph_center(all_territories)
+            if (enemy_center is None):
+                continue
+
+            target_loc = enemy_center
+            push = True
 
 
         # stumiu visus karius link ten
@@ -237,12 +281,12 @@ def push_to_front():
             for loc, city in my_cities.items():
                 try:
                     # randu arciau tikslo esancia besilieciancia teritorija
-                    closest = min([cities[l] for l in borders[loc].split(',') if cities[l].owner == my_color], key=lambda x:x.dist_to(avg_x, avg_y))
-                    if closest.dist_to(avg_x, avg_y) < city.dist_to(avg_x, avg_y) and is_available(loc, 'kariu siuntimas', 'from') and is_available(loc, 'kariu siuntimas', 'to') and is_available(closest.location, 'kariu siuntimas', 'from'):
+                    next_city_loc = dijkstra(loc, target_loc, cities)[1]
+                    if cities[next_city_loc].owner == my_color and is_available(loc, 'kariu siuntimas', 'from') and is_available(loc, 'kariu siuntimas', 'to') and is_available(next_city_loc, 'kariu siuntimas', 'from'):
                         # perstumiu
                         # laiko cooldown neskaiciuoju tam, kad visus visus karius galetu siusti toliau
                         if random() <= probability:
-                            client.send(f'ATAKA={loc};{closest.location};{city.inhabitants}')
+                            client.send(f'ATAKA={loc};{next_city_loc};{city.inhabitants}')
 
                 except ValueError: # empty list in function min()
                     pass

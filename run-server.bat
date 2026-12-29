@@ -1,3 +1,2 @@
 @echo off
-start python ./src/server.py
-exit
+".\.venv\Scripts\python.exe" ".\src\server.py"

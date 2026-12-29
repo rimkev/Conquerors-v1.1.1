@@ -1,3 +1,2 @@
 @echo off
-start python ./src/main.py
-exit
+".\.venv\Scripts\python.exe" ".\src\main.py"
