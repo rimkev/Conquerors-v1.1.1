@@ -22,7 +22,7 @@ from math import sqrt
 WIDTH = 1000
 HEIGHT = 750
 DIAGONAL = sqrt(WIDTH**2 + HEIGHT**2)
-FPS = 50
+FPS = 55
 
 
 # serverio/kliento komunikacija
@@ -164,7 +164,15 @@ MISSILE_RADIUS = 600 # kokius atstumu galima leisti branduolines raketas
 SPLASH_RADIUS = 100 # poveikis aplinkiniams miestams
 
 # sukuriu visus pygame surfaces, kurias rodysiu, kai taikysiuosi su raketomis
-def bound_surf(coords):
+def bound_surf(coords: tuple[int, int]) -> pygame.Surface:
+    """Sukuria pusiau permatomą paviršių už raketos paleidimo spindulio ribų.
+
+    Args:
+        coords: Paleidimo aikštelės centrą nurodančios koordinačių poros.
+
+    Returns:
+        Raudonu taškų sluoksniu pažymėtas Pygame paviršius.
+    """
     surf = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     for x in range(WIDTH):
         for y in range(HEIGHT):

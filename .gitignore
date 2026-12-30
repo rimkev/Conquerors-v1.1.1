@@ -1,3 +1,4 @@
 /.venv
-/___pycache__
+/src/__pycache__
 future_updates.txt
+/__pycache__

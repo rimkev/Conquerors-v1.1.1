@@ -39,11 +39,14 @@
 
 [v1.1 -> v1.1.1]
 * Bug fixes:
-1. A city now automatically unchecks itself in case of an adversary occupation if the player hasn't decided where to send the selected city's troops yet. 
+1. A city now automatically unchecks itself in case of an adversary occupation if the player hasn't decided where to send the selected city's troops yet.
+2. Bots used to build up troops in nodes which are closer to their destination by direct distance, but didn't connect with even closer nodes. They now avoid
+   such loopholes as they sense the map as a graph.
 
 * Updates:
 1. Minimal changes to the aiming reticle; it spins now.
 2. After starting to fill match with bots, players cannot press 'cancel' anymore.
+3. Better bot pathfinding algorithm (Dijkstra + BFS for finding center nodes).
 
 * New features:
 1. Introduced nuclear missiles and gold reserve to purchase them.

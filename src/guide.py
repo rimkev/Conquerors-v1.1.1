@@ -25,21 +25,42 @@ first_step, last_step = step, 6
 finished = False
 page_num_font = pygame.font.SysFont('consolas', 25)
 
-def init(window, pref):
+def init(window: pygame.Surface, pref: str) -> None:
+    """Inicijuoja žaidimo gido langą ir jo navigacijos mygtukus.
+
+    Args:
+        window: Pagrindinis Pygame langas.
+        pref: Aktyvios kalbos kodas.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global win, pref_lang, step, done_btn, fwd_btn, end_btn, back_btn, start_btn, surface, first_step, last_step, finished
     
     win = window
     pref_lang = pref
     
-    fwd_btn = Button(win, '> ', 40, 'cyan', 'black', 'right', 670)
-    end_btn = Button(win, '>>', 40, 'cyan', 'black', 'right', 710)
-    back_btn = Button(win, ' <', 40, 'cyan', 'black', 'left', 670)
-    start_btn = Button(win, '<<', 40, 'cyan', 'black', 'left', 710)
-    done_btn = Button(win, lang[pref_lang]['Done'], 42, 'cyan', 'black', 'center', 690)
+    fwd_btn = Button(win, '> ', 40, 'cyan', 'black', 670, -1, 'right')
+    end_btn = Button(win, '>>', 40, 'cyan', 'black', 710, -1, 'right')
+    back_btn = Button(win, ' <', 40, 'cyan', 'black', 670, -1, 'left')
+    start_btn = Button(win, '<<', 40, 'cyan', 'black', 710, -1, 'left')
+    done_btn = Button(win, lang[pref_lang]['Done'], 42, 'cyan', 'black', 690, -1, 'center')
 
     surface = pygame.Surface((WIDTH, HEIGHT))
 
-def show(win, pressed, pref_lang, ip_txt_input_value, nick_txt_input_value):
+def show(win: pygame.Surface, pressed: bool, pref_lang: str, ip_txt_input_value: str, nick_txt_input_value: str) -> None:
+    """Piesia aktyvų gido puslapį ir apdoroja jo navigaciją.
+
+    Args:
+        win: Pagrindinis Pygame langas.
+        pressed: Ar dabartinis pelės paspaudimas aktyvus.
+        pref_lang: Aktyvios kalbos kodas.
+        ip_txt_input_value: Vartotojo nurodytas serverio adresas.
+        nick_txt_input_value: Vartotojo nurodytas slapyvardis.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global finished, step
 
     slide = pygame.image.load(f'img/guide/{pref_lang}/{step}.png')

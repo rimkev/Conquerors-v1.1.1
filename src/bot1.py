@@ -16,7 +16,7 @@ along with this program. If not, see https://www.gnu.org/licenses/
 '''
 
 # pirmoji 1.1 zaidimo boto versija (antroji is viso, skaiciuojant nuo zaidimo 1.0 versijos) - ne itin protingas
-from objects import Troop
+from objects import Troop, City
 from threading import Thread
 import client
 from time import sleep
@@ -37,7 +37,12 @@ my_color = ''
 
 
 
-def receiver():
+def receiver() -> None:
+    """Priima serverio žinutes ir atnaujina žaidimo būsenos objektus.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global troops, cities, my_color
 
     while 1:
@@ -51,15 +56,15 @@ def receiver():
                 id, x, y = int(id), float(x), float(y)
 
                 # koreguoju reikiama troopa. Jeigu nerandu, sukuriu nauja
-                if id in troops.keys():
+                if id in troops:
                     troops[id].x = x
                     troops[id].y = y
                 else:
                     # sukuriu nauja troopa
-                    if targ_loc in cities.keys():
+                    if targ_loc in cities:
                         new_troop = Troop(id, cities[start_loc], cities[targ_loc])
                     else:
-                        new_troop = Troop(id, cities[start_loc], 'tarpinis miestas')
+                        new_troop = Troop(id, cities[start_loc], City())
                     new_troop.x = x
                     new_troop.y = y
                     troops[id] = new_troop
@@ -95,17 +100,22 @@ def receiver():
             pass
 
 
-def cooldown():
+def cooldown() -> None:
+    """Kas sekundę mažina ir šalina pasibaigusius veiksmų laukimo laikus.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global actions_happening
 
     while True:
         sleep(1)
 
-        # working cooldowning process
+        # sumažina atliekamų veiksmų laukimo laiką
         for i in range(len(actions_happening)):
             actions_happening[i][1] -= 1
 
-        # removing expired cooldowns
+        # šalina pasibaigusius laukimo veiksmus
         for direction, secs_left in actions_happening:
             if secs_left <= 0:
                 actions_happening.remove([direction, secs_left])
@@ -114,7 +124,16 @@ def cooldown():
 
 
 
-def start(players, server_ip):
+def start(players: int, server_ip: str) -> None:
+    """Prisijungia prie žaidimo serverio ir paleidžia paprasto boto veikimą.
+
+    Args:
+        players: Laukiamų žaidėjų skaičius.
+        server_ip: Serverio IP adresas.
+
+    Returns:
+        Nieko negrąžina.
+    """
     client.connect(server_ip)
 
     

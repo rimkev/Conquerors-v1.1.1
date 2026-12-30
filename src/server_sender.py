@@ -17,12 +17,25 @@ along with this program. If not, see https://www.gnu.org/licenses/
 
 from common import FORMAT, BUFFER
 
-def format_msg(msg):
+def format_msg(msg: str) -> bytes:
+    """Užpildo žinutę iki buferio dydžio ir užkoduoja ją.
+
+    Args:
+        msg: Siunčiamas tekstas.
+
+    Returns:
+        Užkoduota fiksuoto dydžio žinutė.
+    """
     return str( msg + ' ' * (BUFFER - len(msg)) ).encode(FORMAT)
 
 queue = []
 
-def start_sending():
+def start_sending() -> None:
+    """Nuolat siųsti laukiančias žinutes visiems jų gavėjų socket'ams.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global queue
     while 1:
         if len(queue) > 0:

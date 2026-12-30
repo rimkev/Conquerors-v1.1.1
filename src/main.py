@@ -17,11 +17,11 @@ along with this program. If not, see https://www.gnu.org/licenses/
 
 import sys
 if getattr(sys, 'frozen', False):
-    import pyi_splash
+    import pyi_splash # type: ignore
 import os
 os.environ['PYGAME_HIDE_SUPPORT_PROMPT'] = 'hide'
 import pygame
-from objects import Troop, Missile, Explosion, LaunchSite
+from objects import Troop, Missile, Explosion, LaunchSite, City
 from threading import Thread
 import client
 from random import randint
@@ -53,16 +53,31 @@ pygame.mixer.music.set_volume(.05*amplify)
 pygame.mixer.music.play(loops=-1)
 
 reticle_angle = 0
+regions_need_updating = []
 
 # baigiu miestu iniciacija
 for c in cities.values():
     c.init_font_image()
 
-def enable_bot_fill(t): # su delay
+def enable_bot_fill(t: float) -> None: # su delsa
+    """Po delsos įjungia botų užpildymo mygtuką laukimo lange.
+
+    Args:
+        t: Laukimo laikas sekundėmis.
+
+    Returns:
+        Nieko negrąžina.
+    """ # su delsa
     sleep(t)
     waiting.bot_fill_enabled = True
 
-def refresh_game():
+def refresh_game() -> None:
+    """Atnaujina žaidimo būsenos objektus ir grafinius paviršius naujam žaidimui.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global main_surface, main_surface2, not_available_city, gold_icon, gold_change, gold_change_color, reticle, regions_need_updating, troops, missiles, explosions
     global selected_city, pointing_city, targeting_type, my_color, my_color_font, my_gold_font, gold_change_font, winner, cities, player_cols_nicks, player_nick_font, bot_nick_font
     global my_gold, nuclear_launch_sites
@@ -77,8 +92,8 @@ def refresh_game():
     nuclear_launch_sites = {loc: LaunchSite(coords) for loc, coords in nuclear_cities.items()}
 
     # mano informacija
-    selected_city = 'NOTHING'
-    pointing_city = 'NOTHING'
+    selected_city = City()
+    pointing_city = City()
     targeting_type = 'none'
     my_gold = 0
     gold_change = ''
@@ -131,7 +146,16 @@ refresh_game()
 
 
 # atnaujinu miestu spalvas (juodos atspalvi pagal zmoniu skaiciu)
-def update_city_color(loc):
+def update_city_color(loc: str) -> None:
+    """Atnaujina miesto gyventojų skaičių atitinkančią pilkos spalvos reikšmę.
+
+    Args:
+        loc: Miesto lokacijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global cities
         
     # nustatau reikiama spalva dabartiniam gyventoju skaiciui
@@ -147,7 +171,16 @@ def update_city_color(loc):
             cities[loc].text_col = 255 - desired_col
 
 
-def show_gold_change(addition):
+def show_gold_change(addition: int | str) -> None:
+    """Trumpam parodo aukso pokytį arba nepakanamo aukso pranešimą.
+
+    Args:
+        addition: Pridėtas ar atimtas aukso kiekis; eilutė rodo trūkumą.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global gold_change, gold_change_color
     
     if isinstance(addition, int):
@@ -163,7 +196,13 @@ def show_gold_change(addition):
         gold_change = ''
 
 
-def receiver():
+def receiver() -> None:
+    """Priima serverio žinutes ir atnaujina kliento žaidimo objektus.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global troops, missiles, regions_need_updating, my_color, winner, player_cols_nicks, my_gold, selected_city, targeting_type
 
     while 1:
@@ -177,15 +216,15 @@ def receiver():
                 id, x, y = int(id), float(x), float(y)
 
                 # koreguoju reikiama troop objekta. Jeigu nerandu, sukuriu nauja
-                if id in troops.keys():
+                if id in troops:
                     troops[id].x = x
                     troops[id].y = y
                 else:
                     # sukuriu nauja troop objekta
-                    if targ_loc in cities.keys():
+                    if targ_loc in cities:
                         new_troop = Troop(id, cities[start_loc], cities[targ_loc], win)
                     else:
-                        new_troop = Troop(id, cities[start_loc], 'tarpinis miestas', win)
+                        new_troop = Troop(id, cities[start_loc], City(), win)
                     new_troop.x = x
                     new_troop.y = y
                     troops[id] = new_troop
@@ -202,7 +241,7 @@ def receiver():
                 id, x, y, angle = message[7:].split(';')
                 id, x, y, angle = int(id), float(x), float(y), float(angle)
                 # sukuriu nauja raketa, jei dar nebuvo
-                if id not in missiles.keys():
+                if id not in missiles:
                     new_m = Missile(id)
                     new_m.x, new_m.y, new_m.angle = x, y, angle
                     missiles[id] = new_m
@@ -232,15 +271,14 @@ def receiver():
 
             elif message.startswith('NAUJA TERITORIJOS SPALVA='): # du kartus atnaujinu is eiles, nes atnaujinus tik viena karta pasirodo paveiksleliai atsinaujina vienu uzemimu per velai
                 regions_need_updating.append(message[25:])
-                #regions_need_updating.append(message[25:])
                 sound_taken_over.play()
 
                 # jeigu tai buvo mano teritorija ir as jau buvau ja pazymejes, tai atzymiu
-                if selected_city != 'NOTHING':
+                if selected_city.location != '':
                     if message[25:] == selected_city.location:
                         selected_city.r = selected_city.normal_r # grizta i iprasta dydi
                         selected_city.init_font_image()
-                        selected_city = 'NOTHING'
+                        selected_city = City()
                         targeting_type = 'none'
 
                 # tikrinu, ar dar turiu teritoriju
@@ -359,7 +397,13 @@ def receiver():
 
 
 
-def attempt_connection():
+def attempt_connection() -> None:
+    """Bando prisijungti prie serverio ir atnaujina meniu būseną.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     menu.conn_status = 'hold'
     alter_menu_play_btns('disable')
     state = client.connect(menu.ip_txt_input.value) # jungiuosi prie serverio
@@ -372,14 +416,31 @@ def attempt_connection():
         menu.conn_status = 'offline'
         alter_menu_play_btns('disable')
 
-def attempt_disconnect():
+def attempt_disconnect() -> None:
+    """Atjungia klientą nuo serverio ir atnaujina meniu būseną.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     menu.conn_status = 'hold'
     client.disconnect() # receiver() automatiskai issijungs
     menu.conn_status = 'offline'
     alter_menu_play_btns('disable')
 
 
-def missile_launch(launch_delay, launch_loc, missile_id):
+def missile_launch(launch_delay: float, launch_loc: str, missile_id: int) -> None:
+    """Rodo raketos paleidimo aikštelės animaciją ir pakeičia raketos greitį.
+
+    Args:
+        launch_delay: Paleidimo delsos trukmė sekundėmis.
+        launch_loc: Miesto, kuriame yra paleidimo aikštelė, lokacija.
+        missile_id: Paleidžiamos raketos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global nuclear_launch_sites, missiles
 
     # islindimas is duobes
@@ -400,9 +461,15 @@ def missile_launch(launch_delay, launch_loc, missile_id):
     missiles[missile_id].change_to_fast()
 
 
-def ground_attack():
+def ground_attack() -> None:
+    """Išsiunčia karių puolimo komandą pasirinktu sausumos keliu.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # pernesti karius
-    if pointing_city != 'NOTHING' and pointing_city.location != selected_city.location:
+    if pointing_city.location != '' and pointing_city.location != selected_city.location:
         # jeigu prasoma perkelti karius ne i salia esancia teritorija, prasymas ignoruojamas
         if pointing_city.location in borders[selected_city.location].split(','):
             client.send(f'ATAKA={selected_city.location};{pointing_city.location};{selected_city.inhabitants}')
@@ -410,13 +477,19 @@ def ground_attack():
             if randint(0, 9) == 0: # mazdaug kas desimtas uzpuolimas tures garsa, nes uzkniso jau
                 sound_attack.play()
 
-def air_attack():
+def air_attack() -> None:
+    """Išsiunčia raketos smūgio komandą, jei pasirinktame mieste pakanka aukso.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global my_gold
-    if pointing_city != 'NOTHING' and pointing_city.location != selected_city.location:
+    if pointing_city.location != '' and pointing_city.location != selected_city.location:
         if pointing_city.dist_to(nuclear_cities[selected_city.location][0], nuclear_cities[selected_city.location][1]) <= MISSILE_RADIUS:
             if my_gold >= MISSILE_PRICE:
                 client.send(f'NAUJA RAKETA={selected_city.location};{pointing_city.location}')
-                ### cia anksciau buvo Thread(target=missile_launch...
+                # anksčiau paleidimo animacija buvo vykdoma atskirame gijoje
                 my_gold -= MISSILE_PRICE
                 Thread(target=show_gold_change, args=(-MISSILE_PRICE,), daemon=True).start() # trumpam parodau, kiek buvo atimta aukso
             else:
@@ -454,8 +527,8 @@ while run:
         if client.game_status == 'ZAIDIMAS':
             if event.type == pygame.MOUSEBUTTONDOWN:
                 # nunulina padeti
-                pointing_city = 'NOTHING'
-                if selected_city != 'NOTHING':
+                pointing_city = City()
+                if selected_city.location != '':
                     # pointinamas miestas
                     pointing_city = min(cities.values(), key=lambda x:x.dist_to(mouse_x, mouse_y))
                     if event.button == 1 and targeting_type == 'ground': # LMB
@@ -464,7 +537,7 @@ while run:
                         air_attack()
                     selected_city.r = selected_city.normal_r # grizta i iprasta dydi
                     selected_city.init_font_image()
-                    selected_city = 'NOTHING'
+                    selected_city = City()
                     targeting_type = 'none'
                 else:
                     if event.button == 1:
@@ -479,7 +552,7 @@ while run:
                     elif event.button == 3:
                         # pasirenka
                         closest_city = min(cities.values(), key=lambda x:x.dist_to(mouse_x, mouse_y))
-                        if closest_city.owner == my_color and closest_city.location in nuclear_cities.keys():
+                        if closest_city.owner == my_color and closest_city.location in nuclear_cities:
                             selected_city = closest_city
                             # padideja miesto apskritimas
                             selected_city.r = selected_city.normal_r + 4
@@ -488,7 +561,7 @@ while run:
 
 
             elif event.type == pygame.MOUSEBUTTONUP:
-                if selected_city != 'NOTHING':
+                if selected_city.location != '':
                     # ieskau artimiausio pelei miesto
                     pointing_city = min(cities.values(), key=lambda x:x.dist_to(mouse_x, mouse_y))
                     if pointing_city.location != selected_city.location:
@@ -499,7 +572,7 @@ while run:
                         if selected_city.dist_to(mouse_x, mouse_y) > selected_city.r: # atzymiu miesta jeigu reikia
                             selected_city.r = selected_city.normal_r # grizta i iprasta dydi
                             selected_city.init_font_image()
-                            selected_city = 'NOTHING'
+                            selected_city = City()
                         targeting_type = 'none'
 
 
@@ -529,7 +602,7 @@ while run:
         
         # piesiu kelia, kuriuo eis troopai
         if targeting_type == 'ground':
-            if selected_city not in ('NOTHING', pointing_city):
+            if selected_city.location != '' and selected_city.location != pointing_city.location:
                 if pointing_city.location in borders[selected_city.location]:
                     # pradinis kelias
                     line_coords = [(selected_city.x, selected_city.y), (pointing_city.x, pointing_city.y)]
@@ -547,7 +620,7 @@ while run:
         # piesiu troopsus
         try:
             for troop in troops.values():
-                # drawing
+                # piešiu karius
                 troop.draw(main_surface2)
         except RuntimeError:
             pass
@@ -556,7 +629,7 @@ while run:
         # piesiu miestus
         try:
             for city in cities.values():
-                # drawing
+                # piešiu miestus
                 city.draw_city(main_surface2)
         except RuntimeError:
             pass
@@ -565,7 +638,7 @@ while run:
         # piesiu miestu sprogimus ir zemes drebejimus nuo raketu
         try:
             for expl in explosions:
-                # drawing
+                # piešiu sprogimus
                 expl.draw(main_surface2)
                 expl.stage += 13/FPS
                 if expl.stage >= 25:
@@ -577,7 +650,7 @@ while run:
         # piesiu raketas
         try:
             for missile in missiles.values():
-                # drawing
+                # piešiu raketas
                 missile.draw(main_surface2)
         except RuntimeError:
             pass
@@ -596,7 +669,7 @@ while run:
                 pygame.draw.circle(main_surface2, (150, 0, 0), (pointing_city.x, pointing_city.y), SPLASH_RADIUS, 3)
 
         # jeigu bandoma pointinti i neleistina teritorija, uzdedu 'x' zenkla ant miesto
-        if selected_city not in ('NOTHING', pointing_city):
+        if selected_city.location != '' and selected_city.location != pointing_city.location:
             if (targeting_type == 'ground' and pointing_city.location not in borders[selected_city.location]) or (targeting_type == 'air' and pointing_city.dist_to(nuclear_cities[selected_city.location][0], nuclear_cities[selected_city.location][1]) > MISSILE_RADIUS):
                 pygame.draw.circle(main_surface2, (0, 0, 0), (pointing_city.x, pointing_city.y), pointing_city.r+1) # tamsus fonas raudonam kryziui
                 main_surface2.blit(not_available_city, (pointing_city.x-not_available_city.get_width()/2, pointing_city.y-not_available_city.get_height()/2))
@@ -656,7 +729,7 @@ while run:
         # rodau meniu
         next_move = menu.show(pressed, events)
         
-        if next_move != -1:
+        if next_move != '':
             if next_move.startswith('kalba='):
                 pref_lang = next_move[6:]
                 # atnaujinu kalbas visur
@@ -708,7 +781,6 @@ while run:
             pygame.mixer.music.set_volume(.05*amplify)
             pygame.mixer.music.play(loops=-1)
 
-    #print(mouse_x,mouse_y)
     
     pygame.display.flip()
 client.disconnect()

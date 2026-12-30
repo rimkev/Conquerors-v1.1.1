@@ -20,7 +20,15 @@ from common import FORMAT, BUFFER, PORT
 
 game_status = 'MENIU'
 
-def connect(server_ip):
+def connect(server_ip: str) -> str:
+    """Prisijungia prie žaidimo serverio.
+
+    Args:
+        server_ip: Serverio IP adresas.
+
+    Returns:
+        ``"success"`` sėkmei arba ``"fail"`` ryšio klaidai.
+    """
     global client
     try:
         client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -31,21 +39,52 @@ def connect(server_ip):
     except (socket.gaierror, TimeoutError, OSError):
         return 'fail'
 
-def disconnect():
+def disconnect() -> None:
+    """Uždaro aktyvų serverio kliento ryšį.
+
+    Returns:
+        Nieko negrąžina.
+    """
     client.close()
 
-def is_connected(): # ping'inu serveri
+def is_connected() -> bool: # patikrinu ryšį su serveriu
+    """Tikrina, ar kliento socket'as vis dar gali siųsti duomenis.
+
+    Returns:
+        ``True``, kai ryšys galioja, kitu atveju ``False``.
+    """
     try:
         client.send(format_msg('ping'))
         return True
     except ConnectionError:
         return False
 
-def format_msg(msg):
+def format_msg(msg: str) -> bytes:
+    """Užpildo ir užkoduoja žinutę kliento-serverio protokole.
+
+    Args:
+        msg: Žinutės turinys be protokolo būsenos priešdėlio.
+
+    Returns:
+        UTF-8 simbolių kodo eilutė su fiksuoto dydžio buferiu.
+    """
     message = f'{game_status}#{msg}'
     return str( message + ' ' * (BUFFER - len(message)) ).encode(FORMAT)
-def send(msg):
+def send(msg: str) -> None:
+    """Nusiunčia formatuotą žinutę serveriui.
+
+    Args:
+        msg: Žinutės turinys.
+
+    Returns:
+        Nieko negrąžina.
+    """
     client.send(format_msg(msg))
 
-def recv():
+def recv() -> str:
+    """Priima žinutę iš serverio ir pašalina tarpus.
+
+    Returns:
+        Dekoduota serverio žinutės eilutė.
+    """
     return client.recv(BUFFER).decode(FORMAT).strip()

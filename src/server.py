@@ -19,7 +19,7 @@ import socket
 from threading import Thread
 from multiprocessing import Process
 from random import choice, randint
-from objects import Troop, Missile
+from objects import Troop, Missile, City
 from time import sleep, asctime
 from math import floor
 import server_sender
@@ -33,7 +33,15 @@ from bot2 import start as start_bot
 
 
 # auginu visus miestus (vienodu greiciu 1 zmogus per sekunde)
-def growing_cities(game_code):
+def growing_cities(game_code: str) -> None:
+    """Periodiškai didina miestų gyventojų skaičių ir patobulinimo lygį.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     cities = gameplay[game_code][0]
     armoured_cities = gameplay[game_code][4]
@@ -44,7 +52,7 @@ def growing_cities(game_code):
     GLOBAL_GROWING_RATE = 1
     ARMOURED_CITY_BOOST = 1.1
 
-    while game_code in gameplay.keys() and gameplay[game_code][3] == 'STILL NO WINNER':
+    while game_code in gameplay and gameplay[game_code][3] == 'STILL NO WINNER':
         sleep(1) #.1 testuojant
         for city in cities.values():
             if city.owner != 'NOBODY': # auginu zaideju miestus
@@ -75,16 +83,25 @@ def growing_cities(game_code):
 
 
 # miestai turteja (gauna aukso)
-def growing_capital(game_code):
+def growing_capital(game_code: str) -> None:
+    """Periodiškai prideda žaidėjų aukso atsargoms.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     cities = gameplay[game_code][0]
     socks = gameplay[game_code][5]
 
     GOLD_RATE = 1 # tonomis aukso vienam miestui per 10 sekundziu
 
-    while game_code in gameplay.keys() and gameplay[game_code][3] == 'STILL NO WINNER':
+    while game_code in gameplay and gameplay[game_code][3] == 'STILL NO WINNER':
         sleep(10)
-        for col in colors.keys():
+        for col in colors:
             addition = len([city.location for city in cities.values() if city.owner == col])*GOLD_RATE
             # siunciu info apie prideta auksa
             if addition != 0:
@@ -98,7 +115,19 @@ def growing_capital(game_code):
 
 
 # spawninu troopus kai papraso zaidejas
-def spawn_troops(city_of_origin, target_city, troop_count, game_code):
+def spawn_troops(city_of_origin: City, target_city: City, troop_count: int, game_code: str) -> None:
+    """Sukuria ir siunčia reikiamą karių skaičių iš pradinio miesto.
+
+    Args:
+        city_of_origin: Miestas, iš kurio siunčiami kariai.
+        target_city: Miestas, į kurį siunčiami kariai.
+        troop_count: Siunčiamų karių skaičius.
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     troops = gameplay[game_code][1]
     used_troop_ids = gameplay[game_code][2]
@@ -118,7 +147,7 @@ def spawn_troops(city_of_origin, target_city, troop_count, game_code):
 
 
         # sukuria nauja objekta ir issiuncia
-        setting_final_target_city, setting_target_city = '', target_city
+        setting_final_target_city, setting_target_city = City(), target_city
 
         # ar reikia eiti per papildoma miesta
         for c in aux_cities:
@@ -146,7 +175,16 @@ def spawn_troops(city_of_origin, target_city, troop_count, game_code):
 
 
 # karius judinu nuolatos! Jei atsiranda nauju, jie juda ten, kur turetu
-def mobilizing_troops(game_code):
+def mobilizing_troops(game_code: str) -> None:
+    """Judina karių objektus ir apdoroja jų susidūrimus bei pasiekimus.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     cities = gameplay[game_code][0]
     troops = gameplay[game_code][1]
@@ -155,7 +193,7 @@ def mobilizing_troops(game_code):
     socks = gameplay[game_code][5]
 
     # judinu karius ir tikrinu, kada jau atejo iki miesto
-    while game_code in gameplay.keys() and gameplay[game_code][3] == 'STILL NO WINNER':
+    while game_code in gameplay and gameplay[game_code][3] == 'STILL NO WINNER':
         sleep(1/FPS)
 
         try:
@@ -172,7 +210,7 @@ def mobilizing_troops(game_code):
 
                 if troop.target_city.dist_to(troop.x, troop.y) < troop.target_city.r - troop.r: # jei troopas pasiekia tiksla
 
-                    if troop.final_target_city == '' or troop.final_target_city == troop.target_city: # jeigu pasiektas miestas is tikruju ir yra tikslas, o ne tarpinis miestas
+                    if troop.final_target_city.location == '' or troop.final_target_city.location == troop.target_city.location: # jeigu pasiektas miestas is tikruju ir yra tikslas, o ne tarpinis miestas
                         # jeigu karys dar nebuvo nustatytas susinaikinti
                         if troop.id not in troops_to_remove:
                             # panaikinu kari is serverio saraso
@@ -251,7 +289,16 @@ def mobilizing_troops(game_code):
 
 
 # raketas judinu nuolatos! Jei atsiranda nauju, jos juda ten, kur turetu
-def moving_missiles(game_code):
+def moving_missiles(game_code: str) -> None:
+    """Judina raketas ir apdoroja jų smūgius bei poveikį miestams.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     cities = gameplay[game_code][0]
     armoured_cities = gameplay[game_code][4]
@@ -260,7 +307,7 @@ def moving_missiles(game_code):
     used_missile_ids = gameplay[game_code][7]
 
     # judinu karius ir tikrinu, kada jau atejo iki miesto
-    while game_code in gameplay.keys() and gameplay[game_code][3] == 'STILL NO WINNER':
+    while game_code in gameplay and gameplay[game_code][3] == 'STILL NO WINNER':
         sleep(2/FPS)
         try:
             missiles_to_remove = []
@@ -304,13 +351,22 @@ def moving_missiles(game_code):
 
 
 
-def check_for_winner(game_code):
+def check_for_winner(game_code: str) -> None:
+    """Tikrina žaidimo būklę ir nustato laimėjusį žaidėją.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     cities = gameplay[game_code][0]
     troops = gameplay[game_code][1]
     socks = gameplay[game_code][5]
 
-    while game_code in gameplay.keys() and gameplay[game_code][3] == 'STILL NO WINNER':
+    while game_code in gameplay and gameplay[game_code][3] == 'STILL NO WINNER':
         sleep(1.23)
 
         # tikrinu ar visi troopsai priklauso vienam zaidejui
@@ -364,7 +420,16 @@ def check_for_winner(game_code):
 
 
 # zaidimo ciklas
-def game(game_code):
+def game(game_code: str) -> None:
+    """Paleidžia pradines teritorijas ir periodiškai siunčia žaidimo būseną.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nurodau, kurio zaidimo informacija keisti ir tikrinti
     cities = gameplay[game_code][0]
     troops = gameplay[game_code][1]
@@ -406,7 +471,7 @@ def game(game_code):
 
 
     # duomenu atnaujinimo loopas
-    while game_code in gameplay.keys() and gameplay[game_code][3] == 'STILL NO WINNER':
+    while game_code in gameplay and gameplay[game_code][3] == 'STILL NO WINNER':
         sleep(2/FPS) # siunciu dvigubai leciau nei zaidimas gali refreshinti - kitaip susidaro didele eile neissiustu kariu
 
         # siuncia informacija apie esamus troopus
@@ -425,7 +490,17 @@ def game(game_code):
 
 
 
-def send_queue_info(queue, queue_i):
+def send_queue_info(queue: int, queue_i: int) -> None:
+    """Siunčia laukiančių žaidėjų ir jų pozicijų eilėje informaciją.
+
+    Args:
+        queue: Laukiančių žaidėjų skaičius, apibrėžiantis eilę.
+        queue_i: Konkrečios eilės indeksas sąraše.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     # nusiunciu, kad visi zinotu, kas turi teise uzpildyti zaidima botais
     for i, s in enumerate(queues[queue][queue_i]):
         if s != 'rezervuota botui':
@@ -443,10 +518,21 @@ def send_queue_info(queue, queue_i):
 
 
 
-def handle_queues(sock, queue, player_type):
+def handle_queues(sock: socket.socket, queue: int, player_type: str) -> None:
+    """Prijungia žaidėją ar botą prie eilės ir pradeda pilną žaidimą.
+
+    Args:
+        sock: Prisijungusio kliento socket'as.
+        queue: Laukiančių žaidėjų skaičius.
+        player_type: Prisijungimo tipas ``"human"`` arba ``"bot"``.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     global gameplay, queues
 
-    updated_queue_i = ''
+    updated_queue_i = -1
 
     # tikrinu, ar zmogus, ar botas prisijunge
     if player_type == 'human':
@@ -488,7 +574,7 @@ def handle_queues(sock, queue, player_type):
 
         # sukuriu zaidimo erdve
         new_code = f'{choice(list(ascii_uppercase))}{choice(list(ascii_uppercase))}{choice(list(ascii_uppercase))}'
-        while new_code in gameplay.keys():
+        while new_code in gameplay:
             new_code = f'{choice(list(ascii_uppercase))}{choice(list(ascii_uppercase))}{choice(list(ascii_uppercase))}'
         # gameplay[new_code] = [cities, troops, used_troop_ids, winner, armoured_cities, socks, missiles, used_missile_ids]
         gameplay[new_code] = [copy.deepcopy(cities), {}, [], 'STILL NO WINNER', copy.deepcopy(armoured_cities), socks, {}, []]
@@ -504,14 +590,33 @@ def handle_queues(sock, queue, player_type):
 
 
 # pridedu raketa i zaidima po tam tikro laiko
-def add_missile_after(game_code, missile, delay):
+def add_missile_after(game_code: str, missile: Missile, delay: float) -> None:
+    """Po delsos pridėti raketą į vykstančio žaidimo objektus.
+
+    Args:
+        game_code: Žaidimo sesijos identifikatorius.
+        missile: Paleidžiamas raketos objektas.
+        delay: Delsa sekundėmis.
+
+    Returns:
+        Nieko negrąžina.
+    """
+
     missiles = gameplay[game_code][6]
     sleep(delay)
     missiles[missile.id] = missile
 
 
 # gauta info is zaideju bet kurios zaidimo stadijos metu
-def receiver(sock):
+def receiver(sock: socket.socket) -> None:
+    """Priima ir apdoroja kliento žaidimo bei laukimo būsenos žinutes.
+
+    Args:
+        sock: Kliento socket'as, iš kurio gaunamos žinutės.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global queues, gameplay
     player_has_lost_everything = False
 

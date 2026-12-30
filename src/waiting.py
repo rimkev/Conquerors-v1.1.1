@@ -24,7 +24,16 @@ from threading import Thread
 
 
 pref_lang = default_lang
-def init(window, pref):
+def init(window: pygame.Surface, pref: str) -> None:
+    """Inicijuoja laukimo lango mygtukus ir tekstinius langelius.
+
+    Args:
+        window: Pagrindinis Pygame langas.
+        pref: Aktyvios kalbos kodas.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global win, buttons, text_boxes, pref_lang, bot_strength
 
     pref_lang = pref
@@ -32,10 +41,10 @@ def init(window, pref):
     bot_strength = default_bot_strength
 
     buttons = {
-        'fill with bots': Button(win, lang[pref_lang]['Fill with bots'], 30, 'green', 'black', 'center', 650),
-        'cancel': Button(win, lang[pref_lang]['Cancel'], 30, 'red', 'black', 'center', 700),
-        '-': Button(win, ' - ', 35, 'red', 'black', WIDTH/2-65, 600),
-        '+': Button(win, ' + ', 35, 'green', 'black', WIDTH/2+65, 600)
+        'fill with bots': Button(win, lang[pref_lang]['Fill with bots'], 30, 'green', 'black', 650, -1, 'center'),
+        'cancel': Button(win, lang[pref_lang]['Cancel'], 30, 'red', 'black', 700, -1, 'center'),
+        '-': Button(win, ' - ', 35, 'red', 'black', 600, WIDTH/2-65),
+        '+': Button(win, ' + ', 35, 'green', 'black', 600, WIDTH/2+65)
     }
     text_boxes = {
         'bot strength label': Text(lang[pref_lang]['Bot strength']+':', 22, 'white', 'black', WIDTH/2, 571),
@@ -44,7 +53,12 @@ def init(window, pref):
     }
 
 
-def temporarily_disable_bot_fill():
+def temporarily_disable_bot_fill() -> None:
+    """Penkioms sekundėms laikinai išjungia botų užpildymo mygtuką.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global bot_fill_just_pressed, buttons
     bot_fill_just_pressed = True
     buttons['cancel'].clickable = False
@@ -60,7 +74,15 @@ needed_players = '?'
 bot_fill_enabled = True
 bot_fill_just_pressed = False
 bot_strength_step = .05
-def show(pressed):
+def show(pressed: bool) -> str:
+    """Piesia laukimo ekraną ir grąžina paspausto mygtuko veiksmą.
+
+    Args:
+        pressed: Ar dabartinis pelės paspaudimas aktyvus.
+
+    Returns:
+        Pasirinkto mygtuko pavadinimas arba tuščia eilutė.
+    """
     global angle, buttons, text_boxes, dot_count, bot_fill_enabled, bot_strength
 
     # fonas

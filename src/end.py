@@ -22,16 +22,36 @@ from objects import Button
 
 pref_lang = default_lang
 # inicijuoju kintamuosius, kuriems reikia window
-def init(window, pref):
+def init(window: pygame.Surface, pref: str) -> None:
+    """Inicijuoja pabaigos lango mygtuką pasirinkta kalba.
+
+    Args:
+        window: Pagrindinis Pygame langas.
+        pref: Aktyvios kalbos kodas.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global win, button, pref_lang
 
     pref_lang = pref
     win = window
-    button = Button(win, lang[pref_lang]['Back'], 35, 'white', 'black', 'center', 500)
+    button = Button(win, lang[pref_lang]['Back'], 35, 'white', 'black', 500, -1, 'center')
 
 
 timer = 0
-def show(my_color, winner, pressed, latest_game_surf):
+def show(my_color: str, winner: str, pressed: bool, latest_game_surf: pygame.Surface) -> str:
+    """Piesia žaidimo pabaigos ekraną ir grąžina mygtuko veiksmą.
+
+    Args:
+        my_color: Kliento žaidėjo teritorijos spalva.
+        winner: Laimėjusio žaidėjo spalva arba išėjimo statusas.
+        pressed: Ar dabartinis pelės paspaudimas aktyvus.
+        latest_game_surf: Paskutinio žaidimo kadro paviršius.
+
+    Returns:
+        Pasirinkto grįžimo mygtuko tekstas arba tuščia eilutė.
+    """
     global timer
 
     # laimetojo spalvos fonas

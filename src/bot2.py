@@ -16,21 +16,20 @@ along with this program. If not, see https://www.gnu.org/licenses/
 '''
 
 # protingas botas!
-from objects import Troop
+from objects import City, Troop
 from threading import Thread
 import client
 from time import sleep
 from random import random
 from all_cities import cities, borders
 from common import DIAGONAL, colors, MISSILE_PRICE, MISSILE_RADIUS, SPLASH_RADIUS, nuclear_cities, default_bot_strength
+from collections import deque
 
+# zaidimo informacija
 actions_happening = []
 human_player_cols = []
-probability = default_bot_strength # numatytoji reiksme
-
+strength_probability = default_bot_strength # numatytoji reiksme
 troops = {}
-
-
 
 # boto informacija
 my_color = ''
@@ -39,7 +38,13 @@ my_gold = 0
 
 
 
-def receiver():
+# priima serverio zinutes ir koreguoja objektus
+def receiver() -> None:
+    """Priima serverio žinutes ir atnaujina išmaniojo boto būseną.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global troops, cities, my_color, my_gold, human_player_cols
 
     while 1:
@@ -53,15 +58,15 @@ def receiver():
                 id, x, y = int(id), float(x), float(y)
 
                 # koreguoju reikiama troopa. Jeigu nerandu, sukuriu nauja
-                if id in troops.keys():
+                if id in troops:
                     troops[id].x = x
                     troops[id].y = y
                 else:
                     # sukuriu nauja troopa
-                    if targ_loc in cities.keys():
+                    if targ_loc in cities:
                         new_troop = Troop(id, cities[start_loc], cities[targ_loc])
                     else:
-                        new_troop = Troop(id, cities[start_loc], 'tarpinis miestas')
+                        new_troop = Troop(id, cities[start_loc], City())
                     new_troop.x = x
                     new_troop.y = y
                     troops[id] = new_troop
@@ -116,159 +121,285 @@ def receiver():
             pass
 
 
-def cooldown():
+
+# neleidzia per greitai atlikti veiksmu. Automatiskai istrina pasibaigusius
+def cooldown() -> None:
+    """Kas sekundę mažina ir šalina boto vykdomų veiksmų laukimo laikus.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global actions_happening
 
     while True:
         sleep(1)
 
-        # working cooldowning process
+        # sumazina viena sekunde ramybes laikus
         for i in range(len(actions_happening)):
             actions_happening[i][1] -= 1
 
-        # removing expired cooldowns
+        # salina pasibaigusios ramybes veiksmus
         for direction, secs_left, action in actions_happening:
             if secs_left <= 0:
                 actions_happening.remove([direction, secs_left, action])
 
 
 
-def is_available(l, action, dir):
-    for from_loc, to_loc in [x[0].split('->') for x in [a for a in actions_happening if a[2] == action]]:
-        if (dir == 'from' and l == from_loc) or (dir == 'to' and l == to_loc):
+# tikrina, ar norimas veiksmas dar nera vykdomas / nepasibaiges ramybes laikas
+# loc - norimo veiksmo vieta
+# wanted_action - norimas veiksmas
+# dir - from, jei norima atlikti veiksma is vietos; to, jei norima atlikti veiksma i vieta
+def is_available(loc: str, wanted_action: str, dir: str) -> bool:
+    """Tikrina, ar vietoje nėra vykdomo nurodyto veiksmo.
+
+    Args:
+        loc: Miesto lokacija.
+        wanted_action: Veiksmo pavadinimas.
+        dir: Krypties tipas ``"from"`` arba ``"to"``.
+
+    Returns:
+        ``True``, jei veiksmas galima atlikti.
+    """
+    for from_loc, to_loc in [direction.split('->') for direction, _, action in actions_happening if action == wanted_action]:
+        if (dir == 'from' and loc == from_loc) or (dir == 'to' and loc == to_loc):
             return False
     return True
 
 
-def find_graph_center(graph):
-    graph_radius = min( vertex_eccentricity(loc, graph) for loc in graph.keys() )
-    graph_centers = [loc for loc in graph.keys() if vertex_eccentricity(loc, graph) == graph_radius]
-    if (len(graph_centers) <= 0):
-        return None
-    return graph_centers[0] # return first center
+# tikrina, ar turi raketu paleidimo aikstele
+def nuclear_launch_site_in_possession() -> bool:
+    """Tikrina, ar botas valdo bent vieną raketų paleidimo aikštelę.
 
-def vertex_eccentricity(loc, graph):
-    # calculates the eccentricity of a vertex in a graph
-    distances = {v: float('inf') for v in graph.keys()}
-    distances[loc] = 0
-    visited = set()
-
-    while len(visited) < len(graph):
-        current_loc = min( (v for v in distances if v not in visited) , key=distances.get)
-        visited.add(current_loc)
-
-        for neighbor in borders[current_loc].split(','):
-            if neighbor in graph.keys() and neighbor not in visited:
-                distance = distances[current_loc] + sum(to_dijkstra_distances(dijkstra(current_loc, neighbor, graph)))
-                if distance < distances[neighbor]:
-                    distances[neighbor] = distance
-
-    return max(distances.values())
-
-def to_dijkstra_distances(path_locs):
-    dists = []
-    for i in range(len(path_locs)-1):
-        dists.append(cities[path_locs[i]].dist_to(cities[path_locs[i+1]].x, cities[path_locs[i+1]].y))
-    return dists
-
-def dijkstra(start_loc, target_loc, graph):
-    # Dijkstra's algorithm to find the shortest path from start_loc to target_loc
-    d = {loc: float('inf') for loc in graph.keys()}
-    d[start_loc] = 0
-    visited = {}
-    prec = {}
-
-    while d:
-        current_loc = min(d, key=d.get)
-        current_distance = d[current_loc]
-
-        if current_loc == target_loc:
-            break
-
-        for neighbor in borders[current_loc].split(','):
-            if neighbor in visited or neighbor not in graph.keys():
-                continue
-            distance = current_distance + graph[current_loc].dist_to(graph[neighbor].x, graph[neighbor].y)
-            if distance < d[neighbor]:
-                d[neighbor] = distance
-                prec[neighbor] = current_loc
-
-        visited[current_loc] = current_distance
-        del d[current_loc]
-
-    path = []
-    while target_loc in prec:
-        path.insert(0, target_loc)
-        target_loc = prec[target_loc]
-    if path:
-        path.insert(0, start_loc)
-
-    return path
-
-
-def do_i_have_nuclear_launch_site():
-    for key in nuclear_cities.keys():
+    Returns:
+        ``True``, jei boto miestas turi raketinę aikštelę.
+    """
+    for key in nuclear_cities:
         if cities[key].owner == my_color:
             return True
     return False
 
-# def average_territory_pos(all_territories):
-#     # suskaiciuoju vidutines abieju asiu visu priesininko miestu koordinates
-#     if len(all_territories) == 0:
-#         return False, -1, -1 # praleisti kariu stumima
-#     avg_x = sum([t.x for t in all_territories.values()]) / len(all_territories)
-#     avg_y = sum([t.y for t in all_territories.values()]) / len(all_territories)
 
-#     max_inhabs = max(all_territories.values(), key=lambda x:x.inhabitants).inhabitants
-#     k = .5
-#     # koreguoju vidutines koordinates pagal miestuose esancius troopus
-#     for t in all_territories.values():
-#         if t.x < avg_x:
-#             avg_x -= t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
-#         elif t.x > avg_x:
-#             avg_x += t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
-#         if t.y < avg_y:
-#             avg_y -= t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
-#         elif t.y > avg_y:
-#             avg_y += t.inhabitants/max_inhabs*t.dist_to(avg_x, avg_y)*k
+
+# Dijkstra algoritmas rasti trumpiausia kelia tarp dvieju miestu. Grazina sarasa su miestu lokacijomis, kuriu tvarka yra kelias nuo start_loc iki target_loc.
+# start_loc - pradzios miestas
+# target_loc - tikslo miestas
+# graph - visas miestu grafas (jame nera nurodyta miestu gretimumo struktura)
+def dijkstra(start_loc: str, target_loc: str, graph: dict[str, City]) -> list[str]:
+    """Suranda trumpiausią miestų kelią Dijkstra algoritmu.
+
+    Args:
+        start_loc: Pradinio miesto lokacija.
+        target_loc: Tikslo miesto lokacija.
+        graph: Miestų objektų žemėlapis.
+
+    Returns:
+        Lokacijų sąrašas nuo pradinio iki tikslo miesto.
+    """
+
+    # jeigu miestu nera grafe
+    if start_loc not in graph or target_loc not in graph:
+        return []
+    # jeigu jau esu reikiamame mieste
+    elif start_loc == target_loc:
+        return [target_loc]
+
+    # algoritmas
+    d = {loc: float('inf') for loc in graph}
+    d[start_loc] = 0
+    prec: dict[str, str] = {}
+    prec[start_loc] = start_loc
+
+    cannot_reach = False
+    while d:
+        current_loc = min(d, key=lambda x: d[x])
+        current_distance = d[current_loc]
+
+        if current_loc == target_loc:
+            break
+        elif current_distance == float('inf'):
+            cannot_reach = True
+            break
+
+        for neighbor in borders[current_loc].split(','):
+            if neighbor in d and neighbor in graph:
+                distance = current_distance + graph[current_loc].dist_to(graph[neighbor].x, graph[neighbor].y)
+                if distance < d[neighbor]:
+                    d[neighbor] = distance
+                    prec[neighbor] = current_loc
+
+        del d[current_loc]
+
+
+    # jei nebuvo rastas kelias (grafas nejungus)
+    if cannot_reach or target_loc not in prec:
+        return []
     
-#     return True, avg_x, avg_y
+    # surandu kelia pagal prec masyva
+    path: deque[str] = deque()
+    curr_loc = target_loc
+    while curr_loc != prec[curr_loc]:
+        path.appendleft(curr_loc)
+        curr_loc = prec[curr_loc]
+    path.appendleft(curr_loc)
+    return list(path)
 
 
-def push_to_front():
+def bfs(start_loc: str, target_loc: str, graph: dict[str, City]) -> list[str]:
+    """Suranda trumpiausią miestų kelią BFS algoritmu.
+
+    Args:
+        start_loc: Pradinio miesto lokacija.
+        target_loc: Tikslo miesto lokacija.
+        graph: Miestų objektai.
+
+    Returns:
+        Lokacijų sąrašas nuo pradinio iki tikslo miesto.
+    """
+
+    # jeigu miestu nera grafe
+    if start_loc not in graph or target_loc not in graph:
+        return []
+    # jeigu jau esu reikiamame mieste
+    elif start_loc == target_loc:
+        return [target_loc]
+
+    queue: deque[str] = deque()
+    queue.append(start_loc)
+    visited: set[str] = set()
+    visited.add(start_loc)
+    prec: dict[str, str] = {}
+    prec[start_loc] = start_loc
+
+    target_found = False
+    while queue and not target_found:
+        l = queue.popleft()
+        for n in borders[l].split(','):
+            if n not in visited and n in graph:
+                queue.append(n) # bus salinama veliau
+                visited.add(n) # niekada nebus pasalinta
+                prec[n] = l
+
+                if n == target_loc:
+                    target_found = True
+                    break
+
+    # jei nebuvo rastas kelias (grafas nejungus)
+    if not target_found:
+        return []
+
+    # surandu kelia pagal prec masyva
+    path: deque[str] = deque()
+    curr_loc = target_loc
+    while curr_loc != prec[curr_loc]:
+        path.appendleft(curr_loc)
+        curr_loc = prec[curr_loc]
+    path.appendleft(curr_loc)
+    return list(path)
+    
+
+
+# suskaiciuoja atstumus tarp nurodytu miestu. Grazina sarasa su atstumais tarp miestu.
+# path_locs - sarasas su miestu lokacijomis, tarp kuriu reikia suskaiciuoti atstumus
+def location_list_to_total_distance(path_locs: list[str], real_distance: bool = True) -> float:
+    """Paverčia miesto lokacijų kelio sąrašą atstumų sąrašu.
+
+    Args:
+        path_locs: Miestų lokacijų seka kelyje.
+        real_distance: Ar naudoti tikrą atstumą ar laikyti atstumus tarp visų miestų lygius 1.
+
+    Returns:
+        Bendras atstumas tarp gretimų miestų.
+    """
+    if (not real_distance):
+        return len(path_locs) - 1
+    
+    dists = []
+    for i in range(len(path_locs)-1):
+        dists.append(cities[path_locs[i]].dist_to(cities[path_locs[i+1]].x, cities[path_locs[i+1]].y))
+    return sum(dists)
+
+
+# randa viena (pirmaji) is grafo centriniu mazgu
+# graph - visas miestu grafas (jame nera nurodyta miestu gretimumo struktura)
+def find_graph_center(graph: dict[str, City]) -> str:
+    """Suranda vieną pirmąjį grafo centrinį mazgą.
+
+    Args:
+        graph: Miestų objektų žemėlapis.
+
+    Returns:
+        Centriniam mazgui priklausanti lokacija arba ``"none"``.
+    """
+    if (not graph): # jeigu grafas tuscias
+        return 'none'
+    graph_eccentricities = {loc: vertex_eccentricity(loc, graph) for loc in graph}
+    graph_radius = min(graph_eccentricities.values())
+    graph_centers = [loc for loc, ecc in graph_eccentricities.items() if ecc == graph_radius]
+    return graph_centers[0]
+
+
+# randa vieno mazgo ekscentriciteta grafe
+# loc - mazgo lokacija
+# graph - visas miestu grafas (jame nera nurodyta miestu gretimumo struktura)
+def vertex_eccentricity(loc: str, graph: dict[str, City]) -> float:
+    """Apskaičiuoja vieno miesto ekscentricitetą grafuose.
+
+    Args:
+        loc: Miesto lokacija.
+        graph: Miestų objektų žemėlapis.
+
+    Returns:
+        Didžiausias atstumas nuo nurodyto miesto iki grafo mazgo.
+    """
+    
+    distances_to_vertices = (len(bfs(loc, v, graph)) - 1 for v in graph)
+    return max(distances_to_vertices)
+
+
+# nuolatos stumia visus karius link priesininko teritoriju centro arba raketu paleidimo aiksteles
+def push_to_front() -> None:
+    """Nuolat stumia boto karių grupes link raketų aikštelės ar priešo centro.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global actions_happening
+
     while 1:
         push = False
         target_loc = None
+        my_cities = {loc: city for loc, city in cities.items() if city.owner == my_color}
+
         sleep(5+random())
 
-        # ar botas turi bent viena raketu paleidimo aikstele
-        if not do_i_have_nuclear_launch_site():
+        # jei botas neturi nei vienos raketu paleidimo aiksteles
+        if not nuclear_launch_site_in_possession():
             # randu artimiausia aikstele ir pasiimu
             
             # mano teritoriju grafo centras
-            my_center = find_graph_center({loc: city for loc, city in cities.items() if city.owner == my_color})
-            if (my_center is None):
+            my_center = find_graph_center(my_cities)
+            if (my_center == 'none'):
                 continue
 
             # artimiausia aikstele
-            closest_nucl_site = min([cities[loc] for loc in nuclear_cities.keys()], key=lambda x:dijkstra(my_center, x.location, cities))
+            nucl_city_objs = (cities[loc] for loc in nuclear_cities)
+            closest_nucl_site = min(nucl_city_objs, key=lambda x:bfs(my_center, x.location, cities))
             target_loc = closest_nucl_site.location
             push = True
         else:
             # surandu pranasiausio priesininko teritoriju geografini centra
 
             # surandu visu priesininku visas teritorijas
-            enemies = {}
-            for enemy_col in [c for c in colors.keys() if c != my_color]:
+            enemies_by_color = {}
+            for enemy_col in (c for c in colors if c != my_color):
                 enemy_cities = {loc: city for loc, city in cities.items() if city.owner == enemy_col}
-                enemies[enemy_col] = enemy_cities
+                enemies_by_color[enemy_col] = enemy_cities
             # atrenku daugiausia teritoriju turincio zaidejo teritorijas
-            all_territories = max(enemies.values(), key=lambda x:len(x.values()))
+            enemy_cities = max(enemies_by_color.values(), key=lambda x:len(x.values()))
 
             # prieso teritoriju grafo centras
-            enemy_center = find_graph_center(all_territories)
-            if (enemy_center is None):
+            enemy_center = find_graph_center(enemy_cities)
+            if (enemy_center == 'none'):
                 continue
 
             target_loc = enemy_center
@@ -277,15 +408,20 @@ def push_to_front():
 
         # stumiu visus karius link ten
         if push:
-            my_cities = {loc: city for loc, city in cities.items() if city.owner == my_color}
             for loc, city in my_cities.items():
                 try:
-                    # randu arciau tikslo esancia besilieciancia teritorija
-                    next_city_loc = dijkstra(loc, target_loc, cities)[1]
-                    if cities[next_city_loc].owner == my_color and is_available(loc, 'kariu siuntimas', 'from') and is_available(loc, 'kariu siuntimas', 'to') and is_available(next_city_loc, 'kariu siuntimas', 'from'):
+                    # randu artimiausia miesta pagal Dijkstra algoritma
+                    path = dijkstra(loc, target_loc, cities)
+
+                    if len(path) < 2:
+                        continue
+                    
+                    next_city_loc = path[1]
+
+                    if cities[next_city_loc].owner == my_color and is_available(loc, 'kariu siuntimas', 'from') and is_available(next_city_loc, 'kariu siuntimas', 'to'):
                         # perstumiu
                         # laiko cooldown neskaiciuoju tam, kad visus visus karius galetu siusti toliau
-                        if random() <= probability:
+                        if random() <= strength_probability:
                             client.send(f'ATAKA={loc};{next_city_loc};{city.inhabitants}')
 
                 except ValueError: # empty list in function min()
@@ -293,14 +429,27 @@ def push_to_front():
 
 
 
-def start(players, server_ip, strength):
-    global my_gold, probability
+
+
+# NUO CIA NEREDAGUOTA
+def start(players: int, server_ip: str, strength: float) -> None:
+    """Prisijungia prie žaidimo ir paleidžia išmaniojo boto strategijas.
+
+    Args:
+        players: Laukiamų žaidėjų skaičius.
+        server_ip: Serverio IP adresas.
+        strength: Boto stiprumo koeficientas nuo nulio iki vieneto.
+
+    Returns:
+        Nieko negrąžina.
+    """
+    global my_gold, strength_probability
     
     # nustatomas boto stiprumas pagal kliento nora. Jeigu pateikiama netinkama reiksme, paliekama numatytoji.
     if 0 < strength <= 1:
-        probability = strength
+        strength_probability = strength
     else:
-        print(f'Wrong bot strength value ({strength}), using default ({probability})')
+        print(f'Wrong bot strength value ({strength}), using default ({strength_probability})')
 
     client.connect(server_ip)
 
@@ -361,7 +510,7 @@ def start(players, server_ip, strength):
 
         # missile launch
         if my_gold >= MISSILE_PRICE:
-            my_nuclear_cities = [cities[loc] for loc in nuclear_cities.keys() if cities[loc].owner == my_color]
+            my_nuclear_cities = [cities[loc] for loc in nuclear_cities if cities[loc].owner == my_color]
             for nuclear_city in my_nuclear_cities:
                 reachable_enemy_cities = [city for city in cities.values() if city.owner not in (my_color, 'NOBODY') and city.dist_to(nuclear_city.x, nuclear_city.y) <= MISSILE_RADIUS]
                 for reachable_city in reachable_enemy_cities:
@@ -384,11 +533,11 @@ def start(players, server_ip, strength):
 
         missile_launch = False
         # issirenku strategija
-        if 'mass attacks' in best_goal_options.keys():
+        if 'mass attacks' in best_goal_options:
             best_actions = best_goal_options['mass attacks'][0].split(',')
-        elif 'upgrading cities' in best_goal_options.keys():
+        elif 'upgrading cities' in best_goal_options:
             best_actions = best_goal_options['upgrading cities'][0].split(',')
-        elif 'missile launch' in best_goal_options.keys():
+        elif 'missile launch' in best_goal_options:
             missile_launch = True
             best_actions = best_goal_options['missile launch'][0].split('->')
         else:
@@ -397,7 +546,7 @@ def start(players, server_ip, strength):
 
 
         # atlieku veiksmus
-        if random() <= probability:
+        if random() <= strength_probability:
             if missile_launch:
                 start_loc, targ_loc = best_actions
                 client.send(f'NAUJA RAKETA={start_loc};{targ_loc}')

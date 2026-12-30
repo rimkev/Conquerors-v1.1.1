@@ -25,7 +25,16 @@ from math import sqrt
 import guide
 
 # inicijuoju kintamuosius, kuriems reikia window
-def init(window, pref):
+def init(window: pygame.Surface, pref: str) -> None:
+    """Inicijuoja pagrindinio meniu mygtukus, tekstus ir gido modulį.
+
+    Args:
+        window: Pagrindinis Pygame langas.
+        pref: Aktyvios kalbos kodas.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global win, sel_buttons, guide_btn, lang_buttons, motivations, motivational_message, motivational_message_growing, font2_size, pref_lang, power_img
     
     win = window
@@ -43,11 +52,11 @@ def init(window, pref):
 
     # mygtukai
     sel_buttons = [
-        Button(win, '2 '+lang[pref_lang]['Players'], 52, 'cyan', 'black', 'center', 300),
-        Button(win, '3 '+lang[pref_lang]['Players'], 52, 'cyan', 'black', 'center', 370),
-        Button(win, '4 '+lang[pref_lang]['Players'], 52, 'cyan', 'black', 'center', 440)
+        Button(win, '2 '+lang[pref_lang]['Players'], 52, 'cyan', 'black', 300, -1, 'center'),
+        Button(win, '3 '+lang[pref_lang]['Players'], 52, 'cyan', 'black', 370, -1, 'center'),
+        Button(win, '4 '+lang[pref_lang]['Players'], 52, 'cyan', 'black', 440, -1, 'center')
     ]
-    guide_btn = Button(win, lang[pref_lang]['How to play?'], 30, 'white', 'black', 'center', 505)
+    guide_btn = Button(win, lang[pref_lang]['How to play?'], 30, 'white', 'black', 505, -1, 'center')
     lang_buttons = [
         FlagButton(win, 'img/menu/flags/lt.png', 0),
         FlagButton(win, 'img/menu/flags/en.png', 1)
@@ -87,7 +96,15 @@ if showGuideOnLaunch == 0:
 
 
 
-def alter_menu_play_btns(action):
+def alter_menu_play_btns(action: str) -> None:
+    """Įjungia arba išjungia žaidimo pradžios mygtukus.
+
+    Args:
+        action: Veiksmas ``"enable"`` arba ``"disable"``.
+
+    Returns:
+        Nieko negrąžina.
+    """
     global sel_buttons, bad_name
 
     for b in sel_buttons:
@@ -99,10 +116,19 @@ def alter_menu_play_btns(action):
             bad_name = False
 
 
-def show(pressed, events):
+def show(pressed: bool, events: list[pygame.event.Event]) -> str:
+    """Piešia pagrindinį meniu ir grąžina vartotojo pasirinkimą.
+
+    Args:
+        pressed: Ar dabartinis pelės paspaudimas aktyvus.
+        events: Dabartinio kadro Pygame įvykių sąrašas.
+
+    Returns:
+        Pasirinkta komanda, žaidėjų skaičius, kalbos kodas arba statusas.
+    """
     global motivational_message_growing, font2_size, lang_buttons, selected_input, conn_status, bad_name
     
-    selected = -1
+    selected = '' # jeigu niekas nepasirinkta
     if guide.finished: # jeigu nereikia rodyti gido
         # fonas
         menu_image = pygame.image.load('img/menu/theme.jpeg').convert() # realus dydis 900 x 643
